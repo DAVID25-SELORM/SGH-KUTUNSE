@@ -77,6 +77,7 @@ type AudienceSummary = {
   doNotContact: number;
   duplicates: number;
   otherExclusions: number;
+  recentlyContacted: number;
 };
 type Preparation = AudienceSummary & {
   added: number;
@@ -148,9 +149,13 @@ async function request(
 function AudienceCalculation({
   summary,
   loading,
+  recentDays,
+  onIncludeRecent,
 }: {
   summary: AudienceSummary | null;
   loading: boolean;
+  recentDays: string;
+  onIncludeRecent: () => void;
 }) {
   if (loading)
     return (
@@ -174,6 +179,21 @@ function AudienceCalculation({
       <p className="text-lg font-semibold text-emerald-800">
         {summary.eligible} are eligible for SMS
       </p>
+      {summary.recentlyContacted > 0 && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-3">
+          <p className="font-semibold text-amber-900">
+            {summary.recentlyContacted} left out: messaged in the last{" "}
+            {recentDays} days.
+          </p>
+          <button
+            type="button"
+            onClick={onIncludeRecent}
+            className="min-h-11 rounded-xl border border-purple-deep bg-white px-4 py-2 font-semibold text-purple-deep"
+          >
+            Include them
+          </button>
+        </div>
+      )}
       <div className="mt-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
         {[
           ["Active", summary.active],
@@ -1143,6 +1163,8 @@ export function FeedbackCampaignManager({
               <AudienceCalculation
                 summary={audienceSummary}
                 loading={audienceLoading}
+                recentDays={recentDays}
+                onIncludeRecent={() => setRecentDays("0")}
               />
             )}
             <div className="mt-7 rounded-2xl border p-4">

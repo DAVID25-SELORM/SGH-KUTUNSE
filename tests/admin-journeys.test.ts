@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearsName, contactEditSchema, contactSchema, consentStatusAfterEdit, contactMatchesDirectoryFilters, isContactRecord, mergeContactRecords } from "@/lib/contacts";
+import { calculateSmsAudience, clearsName, contactEditSchema, contactSchema, consentStatusAfterEdit, contactMatchesDirectoryFilters, isContactRecord, mergeContactRecords } from "@/lib/contacts";
 import { campaignAudienceSchema } from "@/lib/feedback-campaigns";
 import { awaitingFollowUp, awaitingReview } from "@/lib/feedback-display";
 
@@ -68,5 +68,21 @@ describe("contacts without a name", () => {
   it("does not let an existing name be wiped", () => {
     expect(clearsName("", { fullName: "Ama" })).toBe(true);
     expect(clearsName("", { name: "Ama" })).toBe(true);
+  });
+});
+
+describe("recently messaged contacts", () => {
+  const base = { status: "active", phone: "+233240000001", smsOptIn: true, gender: "female" };
+  const contacts = [
+    { ...base, id: "a", lastContactedAt: "2026-12-20" },
+    { ...base, id: "b", phone: "+233240000002", lastContactedAt: "2026-12-20", gender: "male" },
+    { ...base, id: "c", phone: "+233240000003" },
+  ];
+  const now = new Date("2026-12-24");
+  it("counts those left out only because of the date", () => {
+    expect(calculateSmsAudience(contacts, { gender: "female", excludeContactedSince: "2026-11-24" }, new Set(), now)).toMatchObject({ filterMatches: 1, recentlyContacted: 1 });
+  });
+  it("counts none when nothing is excluded by date", () => {
+    expect(calculateSmsAudience(contacts, {}, new Set(), now).recentlyContacted).toBe(0);
   });
 });

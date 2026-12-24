@@ -37,7 +37,7 @@ export function prepareContact(input: z.output<typeof contactSchema>) {
 export type SmsConsentScope = (typeof SMS_CONSENT_SCOPES)[number];
 export type AudienceFilters = { gender?: string; ageGroups?: string[]; source?: string; facility?: string; group?: string; tags?: string[]; purpose?: SmsConsentScope; smsConsent?: boolean; hasPhone?: boolean; excludeContactedSince?: string };
 export type AudienceContact = Record<string, unknown> & { id: string };
-export type AudienceCalculation = { totalContacts: number; filterMatches: number; active: number; validMobile: number; smsConsent: number; eligible: number; noConsent: number; invalidPhone: number; optedOut: number; doNotContact: number; duplicates: number; otherExclusions: number };
+export type AudienceCalculation = { totalContacts: number; filterMatches: number; active: number; validMobile: number; smsConsent: number; eligible: number; noConsent: number; invalidPhone: number; optedOut: number; doNotContact: number; duplicates: number; otherExclusions: number; recentlyContacted: number };
 
 export function hasSmsConsentForPurpose(contact: Record<string, unknown>, purpose: SmsConsentScope = "feedback_request") {
   if (contact.smsConsentStatus === "opted_out") return false;
@@ -59,7 +59,9 @@ export function contactMatchesCampaignFilters(contact: Record<string, unknown>, 
 
 export function resolveSmsAudience(contacts: AudienceContact[], filters: AudienceFilters, optedOutIds = new Set<string>(), now = new Date()) {
   const matching = contacts.filter(contact => contactMatchesCampaignFilters(contact, filters, now));
-  const result: AudienceCalculation = { totalContacts: contacts.length, filterMatches: matching.length, active: 0, validMobile: 0, smsConsent: 0, eligible: 0, noConsent: 0, invalidPhone: 0, optedOut: 0, doNotContact: 0, duplicates: 0, otherExclusions: 0 };
+  const result: AudienceCalculation = { totalContacts: contacts.length, filterMatches: matching.length, active: 0, validMobile: 0, smsConsent: 0, eligible: 0, noConsent: 0, invalidPhone: 0, optedOut: 0, doNotContact: 0, duplicates: 0, otherExclusions: 0, recentlyContacted: 0 };
+  // Those who match everything else but were left out for being messaged recently.
+  if (filters.excludeContactedSince) result.recentlyContacted = contacts.filter(contact => contactMatchesCampaignFilters(contact, { ...filters, excludeContactedSince: "" }, now)).length - matching.length;
   const seenPhones = new Set<string>();
   const eligibleContacts: AudienceContact[] = [];
   for (const contact of matching) {
