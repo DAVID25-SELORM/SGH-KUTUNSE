@@ -169,7 +169,7 @@ export function DashboardView({
         })}
       </div>
       <p className="mt-3 text-sm text-text-muted">
-        Follow-up means new or in-review for more than {followUpHours} hours. Hospital approval of this threshold is required.
+        Follow-up means new or in-review for more than {followUpHours} hours.
       </p>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-5">

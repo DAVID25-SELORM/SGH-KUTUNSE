@@ -239,7 +239,49 @@ export default async function ContactsPage({
           </p>
         )}
       </div>
-      <div className="mt-3 overflow-hidden rounded-2xl border bg-white">
+      <ul className="mt-3 space-y-3 md:hidden">
+        {rows.map((contact) => (
+          <li key={contact.id}>
+            <Link
+              href={`/admin/contacts/${contact.id}`}
+              className="block rounded-2xl border bg-white p-4 text-sm"
+            >
+              <strong className="block break-words">
+                {String(contact.fullName || contact.name || "Name not provided")}
+              </strong>
+              <span className="block">{String(contact.phone ?? "")}</span>
+              <span className="block break-all text-xs text-text-muted">
+                {String(contact.email ?? "")}
+              </span>
+              <span className="mt-2 block text-xs text-text-muted">
+                {humanizeFeedbackValue(contact.source)}
+                {contact.source === "other" && contact.sourceLabel ? ` — ${String(contact.sourceLabel)}` : ""}
+                {" · "}
+                {humanizeFeedbackValue(contact.gender)} ·{" "}
+                {humanizeFeedbackValue(contact.ageGroup)}
+              </span>
+              <span className="mt-2 flex items-center justify-between gap-3">
+                <span>
+                  {contact.doNotContact
+                    ? "Do not contact"
+                    : contact.smsOptIn
+                      ? "SMS opted in"
+                      : "No SMS consent"}
+                  {" · "}
+                  {humanizeFeedbackValue(contact.status)}
+                </span>
+                <span className="shrink-0 font-semibold text-purple-deep">View</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+        {!rows.length ? (
+          <li className="rounded-2xl border bg-white p-8 text-center text-text-muted">
+            0 of {allRows.length} contacts match the selected filters.
+          </li>
+        ) : null}
+      </ul>
+      <div className="mt-3 hidden overflow-hidden rounded-2xl border bg-white md:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-bg-soft">
