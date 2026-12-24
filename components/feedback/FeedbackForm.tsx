@@ -48,14 +48,6 @@ export function FeedbackForm({ initialTracking }: { initialTracking: { campaign:
       campaign: initialTracking.campaign,
       testToken: initialTracking.testToken,
       contactRequested: false,
-      ratings: {
-        reception: 4,
-        waitingTime: 4,
-        professionalism: 4,
-        cleanliness: 4,
-        communication: 4,
-        overallQuality: 4,
-      },
     },
   });
   useEffect(() => {

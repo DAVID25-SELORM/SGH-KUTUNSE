@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { NextResponse } from "next/server";
 import { importRequestSchema, validateContactImport } from "@/lib/contact-import";
+import { isContactRecord } from "@/lib/contacts";
 import { recipientKey } from "@/lib/feedback-campaigns";
 import { verifyAdminRequest } from "@/lib/server/auth";
 import { writeAudit } from "@/lib/server/audit";
@@ -21,8 +22,8 @@ export async function POST(request: Request) {
   const parsed = importRequestSchema.safeParse(body ? Object.fromEntries(Object.entries(body).filter(([key]) => key !== "action")) : null);
   if (!parsed.success) return NextResponse.json({ ok: false, message: "Check the import settings and column mapping.", issues: parsed.error.flatten() }, { status: 400 });
   if (parsed.data.consentMode === "batch" && (!actor.roles.includes("super_admin") || !parsed.data.confirmed)) return NextResponse.json({ ok: false, message: "Verified batch consent requires Super Admin confirmation." }, { status: 403 });
-  const existingSnapshot = await adminDb.collection("feedback_contacts").select().get();
-  const existingIds = new Set(existingSnapshot.docs.map(doc => doc.id));
+  const existingSnapshot = await adminDb.collection("feedback_contacts").select("phone", "normalizedPhone").get();
+  const existingIds = new Set(existingSnapshot.docs.filter(doc => isContactRecord(doc.data())).map(doc => doc.id));
   const rows = validateContactImport(parsed.data, existingIds, recipientKey);
   const counts = summary(rows);
   if (action === "preview") {
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
       for (const row of actionable.slice(offset, offset + 400)) {
         if (!row.contact || !row.id) { failed++; continue; }
         const ref = adminDb.collection("feedback_contacts").doc(row.id);
-        if (row.state === "new") { batch.create(ref, { ...row.contact, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), createdBy: actor.uid, updatedBy: actor.uid, ...(row.contact.smsConsentStatus === "opted_in" ? { smsConsentRecordedBy: actor.uid, smsConsentUpdatedAt: FieldValue.serverTimestamp() } : {}) }); imported++; }
+        if (row.state === "new") { batch.set(ref, { ...row.contact, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(), createdBy: actor.uid, updatedBy: actor.uid, ...(row.contact.smsConsentStatus === "opted_in" ? { smsConsentRecordedBy: actor.uid, smsConsentUpdatedAt: FieldValue.serverTimestamp() } : {}) }, { merge: true }); imported++; }
         else {
           const current = (await ref.get()).data() ?? {};
           const protectedFields = new Set(["smsOptIn", "smsConsentStatus", "smsConsentSource", "smsConsentScope", "smsConsentDate", "smsConsentEvidenceNote", "smsConsentRecordedBy", "smsConsentUpdatedAt", "doNotContact"]);

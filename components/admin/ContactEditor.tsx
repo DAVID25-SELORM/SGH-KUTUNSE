@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import {
   AGE_GROUPS,
   CONTACT_SOURCES,
+  consentStatusAfterEdit,
   GENDERS,
   SMS_CONSENT_SCOPES,
 } from "@/lib/contacts";
@@ -49,11 +50,7 @@ export function ContactEditor({
         .map((x) => x.trim())
         .filter(Boolean),
       smsOptIn: optedIn,
-      smsConsentStatus: optedIn
-        ? "opted_in"
-        : id
-          ? "opted_out"
-          : "unknown",
+      smsConsentStatus: consentStatusAfterEdit(optedIn, initial),
       smsConsentSource: String(
         initial.smsConsentSource ?? (optedIn ? fd.get("source") : ""),
       ),
@@ -113,11 +110,12 @@ export function ContactEditor({
       >
         <label className="text-sm font-semibold">
           Full name
+          {id && !(initial.fullName || initial.name) ? " (not provided)" : ""}
           <input
             name="fullName"
             defaultValue={String(initial.fullName ?? initial.name ?? "")}
             maxLength={120}
-            required
+            required={!id || Boolean(initial.fullName || initial.name)}
             className={field}
           />
         </label>

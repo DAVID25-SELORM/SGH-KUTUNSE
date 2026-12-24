@@ -13,6 +13,10 @@ export const contactSchema = z.strictObject({
   source: z.enum(CONTACT_SOURCES), sourceLabel: z.string().trim().max(80).default(""), facility: z.string().trim().max(160).default(""), group: z.string().trim().max(160).default(""), tags: z.array(z.string().trim().min(1).max(60)).max(30).default([]),
   smsOptIn: z.boolean().default(false), smsConsentStatus: z.enum(SMS_CONSENT_STATUSES).default("unknown"), smsConsentSource: z.enum(["", ...CONTACT_SOURCES]).default(""), smsConsentScope: z.array(z.enum(SMS_CONSENT_SCOPES)).max(3).default([]), smsConsentDate: z.string().trim().max(10).default(""), smsConsentEvidenceNote: z.string().trim().max(500).default(""), emailOptIn: z.boolean().default(false), doNotContact: z.boolean().default(false), notes: z.string().trim().max(3000).default(""), status: z.enum(["active", "archived"]).default("active"),
 });
+// Some existing contacts have only a number, and staff must still be able to update them.
+export const contactEditSchema = contactSchema.extend({ fullName: z.string().trim().max(120) });
+/** A blank name is accepted only for a contact that never had one. */
+export const clearsName = (nextName: string, previous: Record<string, unknown>) => !nextName && Boolean(previous.fullName || previous.name);
 export const contactMergeSchema = z.strictObject({ targetId: z.string().regex(/^[a-f0-9]{64}$/) });
 
 export function deriveAge(dateOfBirth: string, today = new Date()) {
@@ -76,10 +80,44 @@ export function resolveSmsAudience(contacts: AudienceContact[], filters: Audienc
   return { summary: result, eligibleContacts };
 }
 export function calculateSmsAudience(contacts: AudienceContact[], filters: AudienceFilters, optedOutIds = new Set<string>(), now = new Date()) { return resolveSmsAudience(contacts, filters, optedOutIds, now).summary; }
+// A record with no phone number is only a "last contacted" note left by an earlier custom-list send.
+export function isContactRecord(contact: Record<string, unknown> | undefined) {
+  return Boolean(contact?.normalizedPhone || contact?.phone);
+}
+
+/** Unticking consent is a refusal only if consent had been given. */
+export function consentStatusAfterEdit(optedIn: boolean, previous: Record<string, unknown>) {
+  if (optedIn) return "opted_in";
+  const hadConsent = previous.smsConsentStatus === "opted_in" || previous.smsOptIn === true;
+  return hadConsent || previous.smsConsentStatus === "opted_out" ? "opted_out" : "unknown";
+}
+
+/** The kept record's details win, but a refusal on either record survives the merge. */
+export function mergeContactRecords(source: Record<string, unknown>, target: Record<string, unknown>) {
+  const list = (value: unknown) => (Array.isArray(value) ? value : []);
+  const merged: Record<string, unknown> = {
+    ...source,
+    ...Object.fromEntries(Object.entries(target).filter(([, value]) => value !== "" && value != null)),
+    sources: [...new Set([...(Array.isArray(source.sources) ? source.sources : [source.source]), ...(Array.isArray(target.sources) ? target.sources : [target.source])])],
+    tags: [...new Set([...list(source.tags), ...list(target.tags)])],
+  };
+  if (source.doNotContact === true || target.doNotContact === true) merged.doNotContact = true;
+  if (source.smsConsentStatus === "opted_out" || target.smsConsentStatus === "opted_out") Object.assign(merged, { smsConsentStatus: "opted_out", smsOptIn: false, smsConsentScope: [] });
+  return merged;
+}
+
+// Compares phone numbers without the leading 0 or 233, so either way of typing them matches.
+const localDigits = (value: string) => value.replace(/\D/g, "").replace(/^(233|0)/, "");
+function phoneMatches(contact: Record<string, unknown>, query: string) {
+  if (!/^\+?[\d\s()-]{3,}$/.test(query)) return false;
+  const digits = localDigits(query);
+  return Boolean(digits) && localDigits(String(contact.phone ?? "")).includes(digits);
+}
+
 export type ContactDirectoryFilters = { q?: string; source?: string; gender?: string; ageGroup?: string; facility?: string; tag?: string; consent?: string; status?: string };
 export function contactMatchesDirectoryFilters(contact: Record<string, unknown>, filters: ContactDirectoryFilters) {
   const q = String(filters.q ?? "").trim().toLowerCase();
-  return (!q || [contact.fullName, contact.name, contact.phone, contact.email, contact.reference].some(value => String(value ?? "").toLowerCase().includes(q))) &&
+  return (!q || phoneMatches(contact, q) || [contact.fullName, contact.name, contact.phone, contact.email, contact.reference].some(value => String(value ?? "").toLowerCase().includes(q))) &&
     (!filters.source || contact.source === filters.source || (Array.isArray(contact.sources) && contact.sources.includes(filters.source))) &&
     (!filters.gender || contact.gender === filters.gender) && (!filters.ageGroup || contact.ageGroup === filters.ageGroup) &&
     (!filters.facility || String(contact.facility ?? "").toLowerCase().includes(filters.facility.toLowerCase())) &&

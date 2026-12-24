@@ -7,13 +7,15 @@ import { adminDb } from "./firebase-admin";
 
 export async function ensureLegacyCampaignContacts() {
   const campaigns = await adminDb.collection("feedback_campaigns").limit(100).get();
-  const recipientSets = await Promise.all(campaigns.docs.map(doc => doc.ref.collection("recipients").limit(5000).get()));
+  // Numbers typed into a custom list are one-off and are not added to the directory.
+  const directoryCampaigns = campaigns.docs.filter(doc => doc.data().source !== "custom_list");
+  const recipientSets = await Promise.all(directoryCampaigns.map(doc => doc.ref.collection("recipients").limit(5000).get()));
   const found = new Map<string, { phone: string; source: string }>();
   recipientSets.forEach((snapshot, index) => snapshot.docs.forEach(document => {
     const phone = normalizeGhanaPhone(String(document.data().phone ?? ""));
     if (!phone) return;
     const id = recipientKey(phone);
-    if (!found.has(id)) found.set(id, { phone, source: String(campaigns.docs[index].data().source ?? "other") });
+    if (!found.has(id)) found.set(id, { phone, source: String(directoryCampaigns[index].data().source ?? "other") });
   }));
   const entries = [...found.entries()];
   if (!entries.length) return;

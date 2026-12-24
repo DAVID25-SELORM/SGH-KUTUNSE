@@ -115,7 +115,8 @@ export type TelemedicineRequestInput = z.infer<
   typeof telemedicineRequestSchema
 >;
 
-const rating = z.coerce.number().int().min(1).max(5);
+const chooseRating = "Please choose a rating.";
+const rating = z.coerce.number({ error: chooseRating }).int().min(1, chooseRating).max(5);
 export const feedbackSchema = z
   .strictObject({
     visitType: z.enum(["health_screening", "facility_visit"]),

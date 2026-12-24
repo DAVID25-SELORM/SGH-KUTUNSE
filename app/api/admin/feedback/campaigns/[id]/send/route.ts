@@ -2,7 +2,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { campaignAudienceSchema, campaignConsentScope, campaignLink, campaignSendSchema } from "@/lib/feedback-campaigns";
-import { hasSmsConsentForPurpose, type SmsConsentScope } from "@/lib/contacts";
+import { isContactRecord, hasSmsConsentForPurpose, type SmsConsentScope } from "@/lib/contacts";
 import { normalizeGhanaPhone } from "@/lib/sms";
 import type { SmsResult } from "@/lib/sms";
 import { verifyAdminRequest } from "@/lib/server/auth";
@@ -27,6 +27,7 @@ async function recalculateEligible(ref: FirebaseFirestore.DocumentReference, pur
   if (snapshot.size > 5_000) throw new Error("AUDIENCE_LIMIT");
   const eligible: FirebaseFirestore.QueryDocumentSnapshot[] = [];
   const excluded: Array<{ doc: FirebaseFirestore.QueryDocumentSnapshot; status: "invalid" | "opted_out" | "skipped" }> = [];
+  const knownContacts = new Set<string>();
   for (let offset = 0; offset < snapshot.size; offset += 400) {
     const group = snapshot.docs.slice(offset, offset + 400);
     const [contacts, optOuts] = await Promise.all([
@@ -34,10 +35,12 @@ async function recalculateEligible(ref: FirebaseFirestore.DocumentReference, pur
       adminDb.getAll(...group.map((doc) => adminDb.collection("sms_opt_outs").doc(doc.id))),
     ]);
     group.forEach((doc, index) => {
+      const known = isContactRecord(contacts[index].data());
+      if (known) knownContacts.add(doc.id);
       if (allowedContactIds && !allowedContactIds.has(doc.id)) excluded.push({ doc, status: "skipped" });
       else if (!normalizeGhanaPhone(String(doc.data().phone ?? ""))) excluded.push({ doc, status: "invalid" });
       else if (optOuts[index].exists) excluded.push({ doc, status: "opted_out" });
-      else if (contacts[index].exists && (contacts[index].data()?.status !== "active" || contacts[index].data()?.doNotContact === true || !hasSmsConsentForPurpose(contacts[index].data()!, purpose))) excluded.push({ doc, status: "skipped" });
+      else if (known && (contacts[index].data()?.status !== "active" || contacts[index].data()?.doNotContact === true || !hasSmsConsentForPurpose(contacts[index].data()!, purpose))) excluded.push({ doc, status: "skipped" });
       else eligible.push(doc);
     });
   }
@@ -47,7 +50,7 @@ async function recalculateEligible(ref: FirebaseFirestore.DocumentReference, pur
     await batch.commit();
   }
   await ref.set({ finalEligibleCount: eligible.length, finalExcludedCount: excluded.length, queuedCount: eligible.length, eligibilityCheckedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-  return { eligible, excluded };
+  return { eligible, excluded, knownContacts };
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -232,7 +235,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const failed = results.filter((result) => result.status === "failed").length;
   for (let offset = 0; offset < recalculated.eligible.length; offset += 200) {
     const writeBatch = adminDb.batch();
-    recalculated.eligible.slice(offset, offset + 200).forEach((doc, index) => { const result = results[offset + index]; const status = result.status === "accepted" ? "sent" : result.status; writeBatch.update(doc.ref, { status, providerId: result.providerId, providerStatus: result.status, updatedAt: FieldValue.serverTimestamp() }); if (result.status !== "failed") writeBatch.set(adminDb.collection("feedback_contacts").doc(doc.id), { lastContactedAt: FieldValue.serverTimestamp(), lastCampaignId: id, updatedAt: FieldValue.serverTimestamp() }, { merge: true }); });
+    recalculated.eligible.slice(offset, offset + 200).forEach((doc, index) => { const result = results[offset + index]; const status = result.status === "accepted" ? "sent" : result.status; writeBatch.update(doc.ref, { status, providerId: result.providerId, providerStatus: result.status, updatedAt: FieldValue.serverTimestamp() }); if (result.status !== "failed" && recalculated.knownContacts.has(doc.id)) writeBatch.set(adminDb.collection("feedback_contacts").doc(doc.id), { lastContactedAt: FieldValue.serverTimestamp(), lastCampaignId: id, updatedAt: FieldValue.serverTimestamp() }, { merge: true }); });
     await writeBatch.commit();
   }
   // Messages the provider refused were never sent; unknown outcomes stay counted.

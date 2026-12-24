@@ -37,3 +37,8 @@ export const feedbackEventLabel = (action: unknown) => ({
   assigned: "Assigned to administrator", reassigned: "Reassigned", contacted: "Patient contacted",
   internal_note_added: "Internal note added", completed: "Resolved", archived: "Archived",
 }[String(action)] ?? humanizeFeedbackValue(action));
+
+type FeedbackFlags = Record<string, unknown>;
+const closedStatuses = ["completed", "cancelled", "archived"];
+export const awaitingReview = (response: FeedbackFlags) => Boolean(response.needsReview) && !closedStatuses.includes(String(response.status));
+export const awaitingFollowUp = (response: FeedbackFlags) => Boolean(response.contactRequested) && ![...closedStatuses, "contacted"].includes(String(response.status));

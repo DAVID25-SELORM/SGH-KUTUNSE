@@ -5,6 +5,7 @@ import {
   AGE_GROUPS,
   CONTACT_SOURCES,
   contactMatchesDirectoryFilters,
+  isContactRecord,
   isSmsEligibleContact,
 } from "@/lib/contacts";
 import { humanizeFeedbackValue } from "@/lib/feedback-display";
@@ -40,9 +41,9 @@ export default async function ContactsPage({
   await ensureLegacyCampaignContacts();
   const filters = await searchParams;
   const snapshot = await adminDb.collection("feedback_contacts").get();
-  const allRows = snapshot.docs.map(
-    (doc) => ({ id: doc.id, ...doc.data() }) as ContactRow,
-  );
+  const allRows = snapshot.docs
+    .map((doc) => ({ id: doc.id, ...doc.data() }) as ContactRow)
+    .filter(isContactRecord);
   const matchingRows = allRows.filter((contact) =>
     contactMatchesDirectoryFilters(contact, filters),
   );

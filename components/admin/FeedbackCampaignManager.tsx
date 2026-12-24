@@ -116,6 +116,10 @@ const labels: Record<string, string> = {
   reception: "Reception",
   laboratory: "Laboratory",
   pharmacy: "Pharmacy",
+  corporate: "Corporate",
+  insurance: "Insurance",
+  telemedicine: "Telemedicine",
+  general_contact: "General contact",
   custom_list: "Custom list",
   other: "Other",
 };
@@ -1026,9 +1030,7 @@ export function FeedbackCampaignManager({
                 }
                 className="mt-2 w-full rounded-xl border p-3 sm:max-w-xl"
               >
-                {campaignSources
-                  .filter((item) => item !== "other")
-                  .map((item) => (
+                {campaignSources.map((item) => (
                     <option key={item} value={item}>
                       {labels[item]}
                     </option>
