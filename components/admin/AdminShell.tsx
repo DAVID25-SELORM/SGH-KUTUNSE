@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -225,10 +226,15 @@ export function AdminShell({
       window.removeEventListener("keydown", key);
     };
   }, [open]);
+  const brand = (
+    <span className="block rounded-xl bg-white px-3 py-1">
+      <Image src="/images/logos/satellite-general-hospital-logo.png" alt="Satellite General Hospital admin" width={160} height={79} className="h-11 w-auto" />
+    </span>
+  );
   const nav = (
     <nav
       aria-label="Admin navigation"
-      className="flex-1 overflow-y-auto px-3 py-5"
+      className="flex-1 overflow-y-auto px-3 py-5 [scrollbar-color:rgba(255,255,255,.3)_transparent] [scrollbar-width:thin]"
     >
       {groups.map((group) => {
         const items = group.items.filter(
@@ -237,7 +243,7 @@ export function AdminShell({
         if (!items.length) return null;
         return (
           <div key={group.label} className="mb-6">
-            <p className="mb-2 px-3 text-[11px] font-bold uppercase tracking-[.14em] text-text-muted">
+            <p className="mb-2 px-3 text-[11px] font-bold uppercase tracking-[.14em] text-white/60">
               {group.label}
             </p>
             <div className="space-y-1">
@@ -251,7 +257,7 @@ export function AdminShell({
                     prefetch={false}
                     aria-current={active ? "page" : undefined}
                     onClick={() => setOpen(false)}
-                    className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${active ? "bg-purple-deep text-white" : "text-text-body hover:bg-bg-soft hover:text-purple-deep"}`}
+                    className={`flex min-h-11 items-center gap-3 rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white ${active ? "bg-white text-purple-deep shadow-md" : "text-white/85 hover:bg-white/10 hover:text-white"}`}
                   >
                     <Icon className="h-4 w-4" aria-hidden="true" />
                     {item.label}
@@ -262,12 +268,12 @@ export function AdminShell({
           </div>
         );
       })}
-      <div className="border-t border-border-default pt-4">
+      <div className="border-t border-white/15 pt-4">
         <Link
           href="/"
           prefetch={false}
           onClick={() => setOpen(false)}
-          className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-text-body hover:bg-bg-soft"
+          className="flex min-h-11 items-center gap-3 rounded-full px-4 text-sm font-semibold text-white/85 hover:bg-white/10 hover:text-white"
         >
           <Home className="h-4 w-4" />
           View website
@@ -276,8 +282,8 @@ export function AdminShell({
     </nav>
   );
   return (
-    <div className="min-h-screen overflow-x-hidden bg-neutral-light">
-      <header className="sticky top-0 z-40 flex h-16 min-w-0 items-center border-b border-border-default bg-white px-2 sm:px-4 min-[900px]:pl-[276px]">
+    <div className="min-h-screen overflow-x-hidden bg-[radial-gradient(60rem_30rem_at_100%_0%,rgba(236,8,140,0.07),transparent),radial-gradient(50rem_30rem_at_0%_100%,rgba(134,40,138,0.09),transparent)] bg-neutral-light bg-fixed">
+      <header className="sticky top-0 z-40 flex h-16 min-w-0 items-center border-b border-border-default bg-white/80 px-2 backdrop-blur sm:px-4 min-[900px]:pl-[268px]!">
         <button
           onClick={() => setOpen(true)}
           className="mr-1 grid h-11 w-11 shrink-0 place-items-center rounded-xl hover:bg-bg-soft sm:mr-3 min-[900px]:hidden"
@@ -309,9 +315,9 @@ export function AdminShell({
           <LogoutButton />
         </div>
       </header>
-      <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 flex-col border-r border-border-default bg-white min-[900px]:flex">
-        <div className="flex h-16 items-center border-b border-border-default px-6">
-          <strong className="text-lg text-purple-deep">SGH Admin</strong>
+      <aside className="fixed inset-y-3 left-3 z-50 hidden w-60 flex-col overflow-hidden rounded-3xl bg-gradient-to-b from-purple-deep to-purple-dark shadow-xl min-[900px]:flex">
+        <div className="flex h-20 shrink-0 items-center justify-center border-b border-white/15 px-4">
+          {brand}
         </div>
         {nav}
       </aside>
@@ -328,15 +334,15 @@ export function AdminShell({
             role="dialog"
             aria-modal="true"
             aria-label="Admin navigation"
-            className="fixed inset-y-0 left-0 flex w-[88vw] max-w-80 flex-col overflow-hidden border-r border-border-default bg-white shadow-2xl"
+            className="fixed inset-y-0 left-0 flex w-[88vw] max-w-80 flex-col overflow-hidden bg-gradient-to-b from-purple-deep to-purple-dark shadow-2xl"
           >
-            <div className="flex h-16 items-center justify-between border-b px-5">
-              <strong className="text-purple-deep">SGH Admin</strong>
+            <div className="flex h-20 shrink-0 items-center justify-between border-b border-white/15 px-5">
+              {brand}
               <button
                 ref={closeRef}
                 onClick={() => setOpen(false)}
                 aria-label="Close admin navigation"
-                className="grid h-11 w-11 place-items-center rounded-xl"
+                className="grid h-11 w-11 place-items-center rounded-xl text-white"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -347,7 +353,7 @@ export function AdminShell({
       )}
       <main
         id="main-content"
-        className="min-w-0 overflow-x-hidden p-3 sm:p-6 min-[900px]:ml-64 min-[900px]:p-8"
+        className="min-w-0 overflow-x-hidden p-3 sm:p-6 min-[900px]:ml-[252px] min-[900px]:p-8"
       >
         {children}
       </main>

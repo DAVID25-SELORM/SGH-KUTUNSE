@@ -36,3 +36,11 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
 * { scroll-behavior: smooth; }
 .skip-link { position: absolute; left: -9999px; top: 0; z-index: 100; border-radius: 0 0 12px; background: var(--sgh-purple-deep); color: white; padding: .75rem 1.25rem; }
 .skip-link:focus { left: 0; }
+
+/* Gentle admin dashboard entrance, skipped when the device asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .admin-rise { animation: admin-rise .45s ease-out both; }
+  .admin-grow { animation: admin-grow .7s ease-out both; transform-origin: left; }
+}
+@keyframes admin-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes admin-grow { from { transform: scaleX(0); } }
