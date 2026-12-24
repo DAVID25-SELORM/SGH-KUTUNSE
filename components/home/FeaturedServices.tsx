@@ -1,8 +1,10 @@
+import Image from "next/image";
+import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Container } from "@/components/ui/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
-import { ServiceCard } from "@/components/services/ServiceCard";
+import { IconCircle } from "@/components/ui/Icon";
 import { services } from "@/data/services";
 
 const featuredSlugs = ["general-opd", "maternity-gynaecology", "laboratory", "pharmacy", "telemedicine"];
@@ -29,16 +31,34 @@ export function FeaturedServices() {
           </Button>
         </div>
 
-        <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-6">
-          {featured.map((service, index) => (
-            <div key={service.slug} className={index < 2 ? "lg:col-span-3" : "lg:col-span-2"}>
-              <ServiceCard service={service} />
-            </div>
-          ))}
+        <div className="mt-12 grid gap-5 lg:grid-cols-2 lg:items-stretch">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-bg-soft lg:aspect-auto">
+            <Image
+              src="/images/gallery/program-02.jpg"
+              alt="Reception desk at Satellite General Hospital"
+              fill
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              className="object-cover"
+            />
+          </div>
+          <ul className="divide-y divide-border-default rounded-3xl border border-border-default bg-white px-4 sm:px-6">
+            {featured.map((service) => (
+              <li key={service.slug}>
+                <Link
+                  href={`/services/${service.slug}`}
+                  className="group flex items-center gap-4 rounded-xl py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-deep"
+                >
+                  <IconCircle name={service.icon} />
+                  <span className="flex-1">
+                    <span className="block text-base font-semibold text-text-dark group-hover:text-purple-deep">{service.name}</span>
+                    <span className="mt-1 block text-sm leading-6 text-text-body">{service.shortDescription}</span>
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-purple-deep" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="mt-5 text-xs leading-relaxed text-text-muted">
-          Service photography is representative and does not depict Satellite General Hospital staff or patients.
-        </p>
       </Container>
     </section>
   );

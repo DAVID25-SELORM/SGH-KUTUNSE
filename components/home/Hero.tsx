@@ -13,16 +13,17 @@ export function Hero() {
         <div className="lg:pointer-events-auto lg:max-w-[27rem] xl:max-w-lg">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-white backdrop-blur-md">
             <Clock className="h-3.5 w-3.5 text-pink-accent" aria-hidden="true" />
-            Open 24 hours, every day
+            Open 24/7
           </span>
 
           <h1 className="mt-3 text-[2.25rem] font-semibold leading-[1.02] tracking-[-0.04em] text-white sm:text-6xl lg:mt-6 lg:text-[3.5rem] xl:text-[4.25rem]">
-            Friendly Healthcare.
-            <span className="mt-2 block text-white/72">Premium Experience.</span>
+            24-hour hospital
+            <span className="mt-2 block text-white/72">in Kuntunse Satellite.</span>
           </h1>
 
           <p className="mt-4 max-w-xl text-base leading-7 text-white/75 lg:mt-6 lg:text-lg lg:leading-8">
-            Comprehensive healthcare available 24/7 for you and your family at {HOSPITAL.name}.
+            Outpatient care, laboratory and pharmacy, day and night, near Damax 2.
+            <span className="mt-2 block font-semibold text-white">{HOSPITAL.tagline.replace(/\.+$/, "")}.</span>
           </p>
 
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:mt-8">

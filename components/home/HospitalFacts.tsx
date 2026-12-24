@@ -1,10 +1,12 @@
 import { Clock3, HeartHandshake, ShieldCheck } from "lucide-react";
 import { Container } from "@/components/ui/Container";
+import { insurers } from "@/data/insurers";
+import { services } from "@/data/services";
 
 const facts = [
-  { value: "24/7", label: "Healthcare available", icon: Clock3 },
-  { value: "Multiple", label: "Medical specialties", icon: HeartHandshake },
-  { value: "Major", label: "Insurance partners accepted", icon: ShieldCheck },
+  { value: "24/7", label: "Open every day", icon: Clock3 },
+  { value: String(services.length), label: "Services listed", icon: HeartHandshake },
+  { value: String(insurers.length), label: "Insurers listed", icon: ShieldCheck },
 ];
 
 export function HospitalFacts() {
