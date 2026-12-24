@@ -17,6 +17,7 @@ import {
 } from "@/lib/sms-policy";
 import {
   campaignHasTestAttempt,
+  campaignNeedsLiveStatus,
   isRestorableCampaignStatus,
   mergeCampaignVerificationStatus,
 } from "@/lib/feedback-verification-state";
@@ -599,21 +600,20 @@ export function FeedbackCampaignManager({
       if (document.visibilityState === "visible")
         void refreshCampaignStatuses();
     };
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible")
-        void refreshCampaignStatuses();
-    }, 3000);
     window.addEventListener("focus", refreshCampaignStatuses);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
       window.clearTimeout(initialRefresh);
-      window.clearInterval(timer);
       window.removeEventListener("focus", refreshCampaignStatuses);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [refreshCampaignStatuses]);
 
   const activeCode = active?.code;
+  const liveState = useRef({ campaign: active, busy });
+  useEffect(() => {
+    liveState.current = { campaign: active, busy };
+  }, [active, busy]);
   useEffect(() => {
     if (!activeCode) return;
     const refreshActive = async () => {
@@ -636,7 +636,15 @@ export function FeedbackCampaignManager({
       }
     };
     void refreshActive();
-    const timer = window.setInterval(refreshActive, 3000);
+    const timer = window.setInterval(() => {
+      const { campaign, busy } = liveState.current;
+      if (
+        document.visibilityState === "visible" &&
+        campaign &&
+        (busy || campaignNeedsLiveStatus(campaign))
+      )
+        void refreshActive();
+    }, 3000);
     return () => window.clearInterval(timer);
   }, [activeCode]);
 

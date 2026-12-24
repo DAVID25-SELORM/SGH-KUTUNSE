@@ -5,7 +5,16 @@ import { recipientKey } from "@/lib/feedback-campaigns";
 import { normalizeGhanaPhone } from "@/lib/sms";
 import { adminDb } from "./firebase-admin";
 
+// A one-off catch-up for numbers used by campaigns before contacts were kept in
+// the directory. It reads every campaign recipient, so it must not run twice.
 export async function ensureLegacyCampaignContacts() {
+  const marker = adminDb.collection("system_state").doc("legacy_contacts");
+  if ((await marker.get()).exists) return;
+  await addMissingCampaignContacts();
+  await marker.set({ completedAt: FieldValue.serverTimestamp() });
+}
+
+async function addMissingCampaignContacts() {
   const campaigns = await adminDb.collection("feedback_campaigns").limit(100).get();
   // Numbers typed into a custom list are one-off and are not added to the directory.
   const directoryCampaigns = campaigns.docs.filter(doc => doc.data().source !== "custom_list");
