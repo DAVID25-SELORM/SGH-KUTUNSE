@@ -24,6 +24,7 @@ import {
   type Permission,
 } from "@/lib/types/admin";
 import { LogoutButton } from "./LogoutButton";
+import { activeMenuHref } from "@/lib/admin-menu";
 import { AdminNotifications } from "./AdminNotifications";
 const groups: Array<{
   label: string;
@@ -190,6 +191,7 @@ export function AdminShell({
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const activeHref = activeMenuHref(path, groups.flatMap((group) => group.items.map((item) => item.href)));
   const closeRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -240,10 +242,7 @@ export function AdminShell({
             </p>
             <div className="space-y-1">
               {items.map((item) => {
-                const active =
-                  item.href === "/admin"
-                    ? path === item.href
-                    : path.startsWith(item.href);
+                const active = item.href === activeHref;
                 const Icon = item.icon;
                 return (
                   <Link
