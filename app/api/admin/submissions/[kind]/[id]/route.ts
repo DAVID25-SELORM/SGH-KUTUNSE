@@ -17,7 +17,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ki
   if (!(kind in submissionKinds) || !/^[\w-]{1,128}$/.test(id)) return NextResponse.json({ ok: false }, { status: 404 });
   const config = submissionKinds[kind as SubmissionKind];
   const actor = await verifyAdminRequest(config.permission);
-  if (!actor || !canMutate(actor.roles)) return NextResponse.json({ ok: false }, { status: 403 });
+  if (!actor || !canMutate(actor.roles, config.permission)) return NextResponse.json({ ok: false }, { status: 403 });
   if (!isTrustedOrigin(request)) return NextResponse.json({ ok: false }, { status: 403 });
   const parsed = await parseJson(request, schema); if (parsed.error) return parsed.error;
   const { note, ...requested } = parsed.data;

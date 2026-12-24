@@ -3,7 +3,13 @@ import type { NextConfig } from "next";
 const isDevelopment = process.env.NODE_ENV === "development";
 const contentSecurityPolicy = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline'" + (isDevelopment ? " 'unsafe-eval'" : "") + " https://www.googletagmanager.com https://www.gstatic.com https://www.google.com https://www.recaptcha.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://www.google-analytics.com https://*.google-analytics.com; frame-src https://www.google.com https://www.recaptcha.net";
 
+const storageBucket = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "satelitegeneralhospital.firebasestorage.app";
+
 const nextConfig: NextConfig = {
+  // Photos uploaded in the admin gallery are served from Firebase Storage.
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "firebasestorage.googleapis.com", pathname: `/v0/b/${storageBucket}/o/**` }],
+  },
   output: "standalone",
   serverExternalPackages: ["@google-cloud/tasks", "google-auth-library"],
   outputFileTracingIncludes: {

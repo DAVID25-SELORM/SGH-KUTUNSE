@@ -3,15 +3,16 @@ import { adminAuth } from "@/lib/server/firebase-admin";
 import { CreateAdminForm } from "@/components/admin/CreateAdminForm";
 import { AdminUserActions } from "@/components/admin/AdminUserActions";
 import {
+  assignableAdminRoles,
+  canAdministerRoles,
   canViewAdminIdentity,
   hasPermission,
-  hasRole,
   normalizeAdminRoles,
 } from "@/lib/types/admin";
 
 export default async function Page() {
   const actor = await requireAdmin("users");
-  const canAssignSuperAdmin = hasRole(actor.roles, "super_admin");
+  const assignableRoles = assignableAdminRoles(actor.roles);
   const result = await adminAuth.listUsers(100);
   const visibleUsers = result.users.filter((user) =>
     canViewAdminIdentity(
@@ -43,18 +44,24 @@ export default async function Page() {
                 · {user.disabled ? "disabled" : "active"} · last sign-in{" "}
                 {user.metadata.lastSignInTime ?? "never"}
               </p>
-              <AdminUserActions
-                uid={user.uid}
-                roles={safeRoles}
-                disabled={user.disabled}
-                canAssignSuperAdmin={canAssignSuperAdmin}
-              />
+              {canAdministerRoles(actor.roles, roles) ? (
+                <AdminUserActions
+                  uid={user.uid}
+                  roles={safeRoles}
+                  disabled={user.disabled}
+                  assignableRoles={assignableRoles}
+                />
+              ) : (
+                <p className="mt-2 text-xs text-text-muted">
+                  Only a Super Admin can manage this account.
+                </p>
+              )}
             </div>
           );
         })}
       </div>
       {hasPermission(actor.roles, "users") && (
-        <CreateAdminForm canAssignSuperAdmin={canAssignSuperAdmin} />
+        <CreateAdminForm assignableRoles={assignableRoles} />
       )}
     </section>
   );

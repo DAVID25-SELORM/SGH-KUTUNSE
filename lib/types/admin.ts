@@ -60,6 +60,7 @@ const grants: Record<AdminRole, readonly Permission[]> = {
     "corporate",
     "telemedicine",
     "content",
+    "users",
     "audit",
     "feedback",
     "feedback_manage",
@@ -143,7 +144,46 @@ export function hasPermission(
   return roleList.some((role) => grants[role].includes(permission));
 }
 
-export function canMutate(roles: AdminRole | AdminRoles) {
+// The role that grants the permission must itself allow changes: a viewer grant
+// stays read-only even when the account also holds an unrelated editing role.
+export function canMutate(
+  roles: AdminRole | AdminRoles,
+  permission: Permission,
+) {
   const roleList: AdminRoles = typeof roles === "string" ? [roles] : roles;
-  return roleList.some((role) => role !== "viewer");
+  return roleList.some(
+    (role) => role !== "viewer" && grants[role].includes(permission),
+  );
+}
+
+// Accounts that can read patient data are created and managed only by a Super
+// Admin or an Admin. Other user managers are limited to these roles.
+const NON_PATIENT_DATA_ROLES: readonly AdminRole[] = [
+  "user_manager",
+  "corporate",
+  "content_editor",
+];
+
+export function assignableAdminRoles(actorRoles: AdminRoles): AdminRole[] {
+  if (actorRoles.includes("super_admin")) return [...ADMIN_ROLES];
+  if (!hasPermission(actorRoles, "users")) return [];
+  if (!actorRoles.includes("admin"))
+    return ADMIN_ROLES.filter((role) => NON_PATIENT_DATA_ROLES.includes(role));
+  // Admins cannot hand out SMS sending unless they hold it themselves.
+  return ADMIN_ROLES.filter(
+    (role) =>
+      role !== "super_admin" &&
+      (role !== "sms_manager" || actorRoles.includes("sms_manager")),
+  );
+}
+
+// Covers both granting roles and acting on an account that already has them.
+export function canAdministerRoles(
+  actorRoles: AdminRoles,
+  roles: AdminRoles,
+) {
+  const assignable = assignableAdminRoles(actorRoles);
+  return (
+    assignable.length > 0 && roles.every((role) => assignable.includes(role))
+  );
 }

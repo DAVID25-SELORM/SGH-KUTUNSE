@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ADMIN_ROLES, type AdminRole } from "@/lib/types/admin";
+import type { AdminRole } from "@/lib/types/admin";
 
 const roleLabel = (role: AdminRole) => role.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-export function CreateAdminForm({ canAssignSuperAdmin }: { canAssignSuperAdmin: boolean }) {
+export function CreateAdminForm({ assignableRoles }: { assignableRoles: AdminRole[] }) {
   const [message, setMessage] = useState("");
   const [link, setLink] = useState("");
-  const [roles, setRoles] = useState<AdminRole[]>(["viewer"]);
+  const [roles, setRoles] = useState<AdminRole[]>(assignableRoles.includes("viewer") ? ["viewer"] : []);
   function toggleRole(role: AdminRole, checked: boolean) { setRoles((current) => checked ? [...current, role] : current.filter((item) => item !== role)); }
   async function submit(formData: FormData) {
     setMessage(""); setLink("");
@@ -18,7 +18,7 @@ export function CreateAdminForm({ canAssignSuperAdmin }: { canAssignSuperAdmin: 
     setMessage(response.ok ? "Administrator created. Share the one-time setup link securely with the approved staff member." : result.message ?? "Could not create administrator.");
     if (response.ok) setLink(result.resetLink);
   }
-  const availableRoles = ADMIN_ROLES.filter((role) => canAssignSuperAdmin || role !== "super_admin");
+  const availableRoles = assignableRoles;
   return <form action={submit} className="mt-6 grid gap-4 rounded-2xl border border-border-default bg-white p-5 shadow-sm">
     <div><h2 className="text-lg font-semibold">Add administrator</h2><p className="mt-1 text-sm text-text-muted">Creates a Firebase Authentication account with no public registration or stored password.</p></div>
     <label className="text-sm font-semibold">Full name<input name="displayName" required className="mt-1 w-full rounded-xl border border-border-default p-3"/></label>

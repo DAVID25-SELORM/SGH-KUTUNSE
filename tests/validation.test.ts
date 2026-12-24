@@ -172,7 +172,10 @@ describe("security utilities", () => {
     expect(primaryAdminRole(["content_editor", "admin"])).toBe("admin");
   });
   it("enforces the complete role matrix", () => {
-    expect(canMutate("viewer")).toBe(false);
+    expect(canMutate("viewer", "appointments")).toBe(false);
+    expect(canMutate("reception", "appointments")).toBe(true);
+    expect(canMutate(["viewer", "content_editor"], "appointments")).toBe(false);
+    expect(canMutate(["viewer", "reception"], "appointments")).toBe(true);
     expect(hasPermission("reception", "contact")).toBe(true);
     expect(hasPermission("reception", "corporate")).toBe(false);
     expect(hasPermission("insurance", "insurance")).toBe(true);
@@ -182,7 +185,7 @@ describe("security utilities", () => {
     expect(hasPermission("content_editor", "content")).toBe(true);
     expect(hasPermission("content_editor", "appointments")).toBe(false);
     expect(hasPermission("admin", "audit")).toBe(true);
-    expect(hasPermission("admin", "users")).toBe(false);
+    expect(hasPermission("admin", "users")).toBe(true);
     expect(hasPermission("super_admin", "users")).toBe(true);
     expect(hasPermission("viewer", "feedback")).toBe(true);
     expect(hasPermission("viewer", "feedback_manage")).toBe(false);

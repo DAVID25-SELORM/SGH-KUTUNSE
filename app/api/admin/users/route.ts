@@ -7,8 +7,8 @@ import { parseJson } from "@/lib/server/request";
 import { writeAudit } from "@/lib/server/audit";
 import {
   ADMIN_ROLES,
+  canAdministerRoles,
   canViewAdminIdentity,
-  hasRole,
   normalizeAdminRoles,
   primaryAdminRole,
 } from "@/lib/types/admin";
@@ -41,10 +41,7 @@ export async function POST(request: Request) {
   if (!actor) return NextResponse.json({ ok: false }, { status: 403 });
   const parsed = await parseJson(request, createSchema);
   if (parsed.error) return parsed.error;
-  if (
-    !hasRole(actor.roles, "super_admin") &&
-    parsed.data.roles.includes("super_admin")
-  )
+  if (!canAdministerRoles(actor.roles, parsed.data.roles))
     return NextResponse.json(
       { ok: false, message: "Only a Super Admin can assign that role." },
       { status: 403 },
@@ -126,10 +123,12 @@ export async function PATCH(request: Request) {
       { ok: false, message: "Administrator not found." },
       { status: 404 },
     );
-  if (
-    !hasRole(actor.roles, "super_admin") &&
-    parsed.data.roles?.includes("super_admin")
-  )
+  if (!canAdministerRoles(actor.roles, currentRoles))
+    return NextResponse.json(
+      { ok: false, message: "Only a Super Admin can manage that account." },
+      { status: 403 },
+    );
+  if (parsed.data.roles && !canAdministerRoles(actor.roles, parsed.data.roles))
     return NextResponse.json(
       { ok: false, message: "Only a Super Admin can assign that role." },
       { status: 403 },
