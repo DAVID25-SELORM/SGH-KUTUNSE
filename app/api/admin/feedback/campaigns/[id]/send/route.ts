@@ -15,7 +15,9 @@ import { verifyScheduledTaskRequest } from "@/lib/server/sms-scheduler";
 import { loadCampaignAudience } from "@/lib/server/campaign-audience";
 import { getSmsPolicy } from "@/lib/server/sms-settings";
 import { isDateWithinSmsPolicy, smsPolicyRestrictionMessage } from "@/lib/sms-policy";
-import { resolveSmsMessage } from "@/lib/sms-message";
+import { resolveSmsMessage, smsSegmentCount } from "@/lib/sms-message";
+import { smsShortfallMessage } from "@/lib/sms-balance";
+import { creditSms, readSmsBalance, writeSmsBalance } from "@/lib/server/sms-balance";
 import { canReserveFeedbackTestSms } from "@/lib/feedback-test-verification";
 
 export const maxDuration = 300;
@@ -80,17 +82,28 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const currentMessageHash = createHash("sha256").update(String(campaign.message)).digest("hex");
     if (campaign.messageHash && campaign.messageHash !== currentMessageHash) return NextResponse.json({ ok: false, message: "The saved message version is invalid. Save it again before testing." }, { status: 409 });
     const message = resolveSmsMessage(String(campaign.message), testLink);
+    const testUnits = provider.mode === "live" ? smsSegmentCount(message) : 0;
+    let shortfall = "";
     const reserved = await adminDb.runTransaction(async (transaction) => {
+      shortfall = "";
       const fresh = await transaction.get(ref);
       if (!fresh.exists) return false;
       const data = fresh.data()!;
       if (!canReserveFeedbackTestSms(data)) return false;
       const freshMessageHash = createHash("sha256").update(String(data.message ?? "")).digest("hex");
       if (freshMessageHash !== currentMessageHash || (data.messageHash && data.messageHash !== freshMessageHash)) return false;
+      if (testUnits) {
+        const { remaining } = await readSmsBalance(transaction);
+        if (remaining !== null) {
+          if (remaining < testUnits) { shortfall = smsShortfallMessage(testUnits, remaining); return false; }
+          writeSmsBalance(transaction, remaining - testUnits);
+        }
+      }
       transaction.create(tokenRef, { campaignId: id, attemptId, recipientHash: createHash("sha256").update(phone).digest("hex"), expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), createdAt: FieldValue.serverTimestamp(), openedAt: null, submittedAt: null, used: false });
       transaction.update(ref, { status: "test_sending", testSendState: "sending", testSendAttemptId: attemptId, testTokenHash: tokenHash, testSendStartedAt: FieldValue.serverTimestamp(), testedMessageHash: currentMessageHash, updatedAt: FieldValue.serverTimestamp() });
       return true;
     });
+    if (shortfall) return NextResponse.json({ ok: false, message: shortfall }, { status: 409 });
     if (!reserved) return NextResponse.json({ ok: false, message: "A Test SMS is already in progress or was already accepted. Do not send it again." }, { status: 409 });
     console.info("feedback_test_sms", { event: "provider_request_started", campaignId: id });
     const result = await provider.sendMessage(phone, message, `test-${id}-${attemptId}`);
@@ -100,6 +113,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         const fresh = await transaction.get(ref);
         if (fresh.data()?.testSendAttemptId !== attemptId) return;
         transaction.update(ref, { status: rejected ? "ready" : "test_delivery_unknown", testSendState: rejected ? "rejected" : "delivery_unknown", testSendCompletedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+        if (rejected) creditSms(transaction, testUnits);
         if (rejected) transaction.update(tokenRef, { used: true, invalidatedAt: FieldValue.serverTimestamp(), invalidationReason: "provider_rejected" });
       });
       console.warn("feedback_test_sms", { event: rejected ? "provider_rejected" : "provider_outcome_unknown", campaignId: id });
@@ -130,7 +144,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
   const currentLease = campaign.processingLeaseUntil?.toDate?.();
   const recoveryWindowOpen = campaign.status === "sending" && currentLease instanceof Date && currentLease.getTime() <= Date.now();
-  if (campaign.testVerified !== true || (!isScheduled && campaign.status !== "test_verified" && !recoveryWindowOpen))
+  if (campaign.testVerified !== true || (!isScheduled && campaign.status !== "test_verified" && campaign.status !== "scheduled_send_blocked" && !recoveryWindowOpen))
     return NextResponse.json({ ok: false, message: String(campaign.purpose ?? "feedback_request") === "feedback_request" ? "Bulk SMS unlocks automatically after the test survey is submitted successfully." : "Bulk SMS unlocks after the Test SMS for this exact message is accepted by the provider. Send the test first." }, { status: 409 });
   const currentMessageHash = createHash("sha256").update(String(campaign.message)).digest("hex");
   if (!campaign.testedMessageHash || campaign.testedMessageHash !== currentMessageHash || (campaign.messageHash && campaign.messageHash !== currentMessageHash)) return NextResponse.json({ ok: false, message: "The current message has not been tested. Send and complete a new test first." }, { status: 409 });
@@ -165,16 +179,45 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     }
     return NextResponse.json({ ok: false, message: "There are no eligible recipients." }, { status: 409 });
   }
+  const segments = provider.mode === "live" ? smsSegmentCount(message) : 0;
+  const needed = expected * segments;
+  let shortfall: { needed: number; remaining: number } | null = null;
+  let balanceGeneration = 0;
+  let holding = false;
   const claimed = await adminDb.runTransaction(async (transaction) => {
+    shortfall = null;
     const fresh = await transaction.get(ref);
     const status = String(fresh.data()?.status ?? "");
     const leaseUntil = fresh.data()?.processingLeaseUntil?.toDate?.();
     const recoverable = status === "sending" && leaseUntil instanceof Date && leaseUntil.getTime() <= Date.now();
     const scheduledMatch = isScheduled && status === "scheduled" && fresh.data()?.scheduleGeneration === parsed.data.scheduleGeneration && fresh.data()?.scheduledTaskName === taskActor?.task;
-    if ((!scheduledMatch && status !== "test_verified" && !recoverable) || fresh.data()?.testVerified !== true) return false;
-    transaction.update(ref, { status: "sending", processingBy: actor.uid, processingLeaseUntil: new Date(Date.now() + 10 * 60 * 1000), bulkApprovedAt: FieldValue.serverTimestamp(), finalEligibleCount: expected, excludedSinceScheduling: Math.max(0, Number(fresh.data()?.originalEligibleCount ?? expected) - expected), updatedAt: FieldValue.serverTimestamp() });
+    if ((!scheduledMatch && status !== "test_verified" && status !== "scheduled_send_blocked" && !recoverable) || fresh.data()?.testVerified !== true) return false;
+    let held = 0;
+    if (segments) {
+      const balance = await readSmsBalance(transaction);
+      balanceGeneration = balance.generation;
+      if (balance.remaining !== null) {
+        // SMS set aside by an interrupted run but never attempted count as available again,
+        // unless a new figure has been entered since.
+        const unspent = recoverable && fresh.data()?.smsHeldGeneration === balance.generation ? Math.max(0, Number(fresh.data()?.smsHeldUnits ?? 0)) : 0;
+        const available = balance.remaining + unspent;
+        if (available < needed) { shortfall = { needed, remaining: available }; return false; }
+        writeSmsBalance(transaction, available - needed);
+        held = needed;
+      }
+    }
+    holding = held > 0;
+    transaction.update(ref, { smsHeldUnits: held, smsHeldGeneration: balanceGeneration, status: "sending", processingBy: actor.uid, processingLeaseUntil: new Date(Date.now() + 10 * 60 * 1000), bulkApprovedAt: FieldValue.serverTimestamp(), finalEligibleCount: expected, excludedSinceScheduling: Math.max(0, Number(fresh.data()?.originalEligibleCount ?? expected) - expected), updatedAt: FieldValue.serverTimestamp() });
     return true;
   });
+  const short = shortfall as { needed: number; remaining: number } | null;
+  if (short) {
+    const message = smsShortfallMessage(short.needed, short.remaining);
+    if (!isScheduled) return NextResponse.json({ ok: false, message }, { status: 409 });
+    await ref.update({ status: "scheduled_send_blocked", scheduledSendBlockedAt: FieldValue.serverTimestamp(), scheduledSendBlockedReason: "insufficient_sms_balance", updatedAt: FieldValue.serverTimestamp() });
+    await writeAudit(actor.uid, "feedback_campaign.scheduled_send_blocked", "feedback_campaign", id, { reason: "insufficient_sms_balance", needed: String(short.needed), remaining: String(short.remaining) });
+    return NextResponse.json({ ok: true, status: "scheduled_send_blocked", reason: "insufficient_sms_balance", message });
+  }
   if (!claimed) return NextResponse.json({ ok: false, message: "This campaign was already started." }, { status: 409 });
   const ambiguous = await ref.collection("recipients").where("status", "==", "sending").limit(5_000).get();
   for (let offset = 0; offset < ambiguous.size; offset += 450) { const batch = adminDb.batch(); ambiguous.docs.slice(offset, offset + 450).forEach((doc) => batch.update(doc.ref, { status: "interrupted_delivery_unknown", errorClass: "interrupted_delivery_unknown", updatedAt: FieldValue.serverTimestamp() })); await batch.commit(); }
@@ -182,7 +225,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const results: SmsResult[] = [];
   for (let offset = 0; offset < recalculated.eligible.length; offset += 200) {
     const chunk = recalculated.eligible.slice(offset, offset + 200);
-    const claimBatch = adminDb.batch(); chunk.forEach((doc) => claimBatch.update(doc.ref, { status: "sending", attemptCount: FieldValue.increment(1), attemptedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() })); await claimBatch.commit();
+    const claimBatch = adminDb.batch(); chunk.forEach((doc) => claimBatch.update(doc.ref, { status: "sending", attemptCount: FieldValue.increment(1), attemptedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() })); if (holding) claimBatch.update(ref, { smsHeldUnits: FieldValue.increment(-chunk.length * segments) }); await claimBatch.commit();
     results.push(...await provider.sendBatch(chunk.map((doc) => ({ to: String(doc.data().phone), message, idempotencyKey: `${id}-${doc.id}` }))));
   }
   const mocked = results.filter((result) => result.status === "mocked").length;
@@ -192,8 +235,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     recalculated.eligible.slice(offset, offset + 200).forEach((doc, index) => { const result = results[offset + index]; const status = result.status === "accepted" ? "sent" : result.status; writeBatch.update(doc.ref, { status, providerId: result.providerId, providerStatus: result.status, updatedAt: FieldValue.serverTimestamp() }); if (result.status !== "failed") writeBatch.set(adminDb.collection("feedback_contacts").doc(doc.id), { lastContactedAt: FieldValue.serverTimestamp(), lastCampaignId: id, updatedAt: FieldValue.serverTimestamp() }, { merge: true }); });
     await writeBatch.commit();
   }
+  // Messages the provider refused were never sent; unknown outcomes stay counted.
+  const rejected = results.filter((result) => result.status === "failed" && result.failureClass === "rejected").length;
+  if (rejected && segments) { const refund = adminDb.batch(); creditSms(refund, rejected * segments); await refund.commit(); }
   const finalStatus = failed === results.length && !ambiguous.size ? "failed" : failed || ambiguous.size ? "partially_failed" : "completed";
-  await ref.update({ status: finalStatus, mockedCount: FieldValue.increment(mocked), acceptedCount: FieldValue.increment(results.length - failed - mocked), failedCount: FieldValue.increment(failed), unknownCount: FieldValue.increment(ambiguous.size), queuedCount: 0, processingLeaseUntil: null, sentAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  await ref.update({ status: finalStatus, mockedCount: FieldValue.increment(mocked), acceptedCount: FieldValue.increment(results.length - failed - mocked), failedCount: FieldValue.increment(failed), unknownCount: FieldValue.increment(ambiguous.size), queuedCount: 0, smsHeldUnits: 0, processingLeaseUntil: null, sentAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   await writeAudit(actor.uid, "feedback_campaign.bulk_sent", "feedback_campaign", id, { recipientCount: String(results.length), failedCount: String(failed), unknownCount: String(ambiguous.size), providerMode: provider.mode });
   return NextResponse.json({ ok: true, processed: results.length, failed, unknown: ambiguous.size, status: finalStatus, mode: provider.mode });
 }

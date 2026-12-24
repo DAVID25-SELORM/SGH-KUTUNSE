@@ -8,6 +8,7 @@ import {
 } from "@/lib/feedback-campaign-client";
 import { AGE_GROUPS } from "@/lib/contacts";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   isDateWithinSmsPolicy,
   isTimeWithinSmsPolicy,
@@ -244,6 +245,8 @@ export function FeedbackCampaignManager({
     null,
   );
   const [smsPolicy, setSmsPolicy] = useState(initialSmsPolicy);
+  // Re-reads the SMS balance shown above after a send.
+  const router = useRouter();
   const [recipientResults, setRecipientResults] = useState<
     Record<string, RecipientResultState>
   >({});
@@ -443,6 +446,7 @@ export function FeedbackCampaignManager({
           ? "Sandbox test passed. No SMS was delivered to a handset."
           : "Mock test passed. No real SMS was sent.",
     );
+    router.refresh();
   }
 
   async function saveMessage() {
@@ -663,6 +667,7 @@ export function FeedbackCampaignManager({
             : "Bulk SMS was accepted by Arkesel. Delivery is shown separately when confirmed by the provider.",
       );
     });
+    router.refresh();
   }
 
   async function openScheduleConfirmation(
@@ -1557,6 +1562,11 @@ export function FeedbackCampaignManager({
                   <p className="mt-1 text-sm">
                     Message tested and verified. Choose how you want to send it.
                   </p>
+                  {active.status === "scheduled_send_blocked" && (
+                    <p className="mt-2 rounded-lg bg-amber-50 p-3 font-semibold text-amber-900">
+                      The scheduled send was blocked and nothing went out. Check the SMS balance and sending hours, then send now or schedule it again.
+                    </p>
+                  )}
                   <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
                     <div>
                       <dt className="text-text-muted">Excluded</dt>
@@ -1900,6 +1910,7 @@ export function FeedbackCampaignManager({
                     "test_link_opened",
                     "test_verified",
                     "scheduled",
+                    "scheduled_send_blocked",
                     "sending",
                   ].includes(campaign.status) && (
                     <button

@@ -33,7 +33,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return NextResponse.json({ ok: true, status: "cancelled" });
   }
 
-  if (campaign.testVerified !== true || !["test_verified", "scheduled", "cancelled"].includes(String(campaign.status))) return NextResponse.json({ ok: false, message: "Complete and verify the test before scheduling." }, { status: 409 });
+  if (campaign.testVerified !== true || !["test_verified", "scheduled", "scheduled_send_blocked", "cancelled"].includes(String(campaign.status))) return NextResponse.json({ ok: false, message: "Complete and verify the test before scheduling." }, { status: 409 });
   const currentMessageHash = createHash("sha256").update(String(campaign.message)).digest("hex");
   if (!campaign.testedMessageHash || campaign.testedMessageHash !== currentMessageHash || (campaign.messageHash && campaign.messageHash !== currentMessageHash)) return NextResponse.json({ ok: false, message: "The current message has not been tested. Complete a new test before scheduling." }, { status: 409 });
   const policy = await getSmsPolicy();

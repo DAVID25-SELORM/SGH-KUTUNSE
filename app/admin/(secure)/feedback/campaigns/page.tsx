@@ -7,12 +7,13 @@ import { getSmsProvider } from "@/lib/server/sms";
 import { hasPermission } from "@/lib/types/admin";
 import { smsSchedulingEnabled } from "@/lib/server/sms-scheduler";
 import { getSmsPolicy } from "@/lib/server/sms-settings";
+import { getSmsBalance } from "@/lib/server/sms-balance";
 import { campaignPurposes, type CampaignPurpose } from "@/lib/sms-message";
 
 export default async function Page() {
   const session = await requireAdmin("feedback_campaigns");
   const provider = getSmsProvider();
-  const [snapshot, smsPolicy] = await Promise.all([adminDb.collection("feedback_campaigns").orderBy("createdAt", "desc").limit(50).get(), getSmsPolicy()]);
+  const [snapshot, smsPolicy, smsBalance] = await Promise.all([adminDb.collection("feedback_campaigns").orderBy("createdAt", "desc").limit(50).get(), getSmsPolicy(), getSmsBalance()]);
   const campaigns = snapshot.docs.map((doc) => {
     const data = doc.data();
     return {
@@ -38,6 +39,9 @@ export default async function Page() {
       <strong>Purpose-aware test verification</strong>
       <p className="mt-2 text-sm">Use <strong>General Broadcast</strong> as the campaign purpose to send an announcement to any recipient group. Feedback requests unlock only after secure feedback submission. Approved non-feedback messages unlock after the provider accepts the exact tested message.</p>
     </div>
+    <p className={`mt-4 rounded-2xl p-4 font-semibold ${smsBalance.remaining === 0 ? "bg-red-50 text-red-800" : "bg-white text-purple-deep shadow-sm"}`}>
+      {smsBalance.remaining === null ? "SMS balance: not set, so sending is not limited." : smsBalance.remaining === 0 ? "SMS balance: 0. No messages will go out until a Super Admin enters a new figure." : `SMS balance: ${smsBalance.remaining.toLocaleString("en-GB")} left.`}
+    </p>
     <FeedbackCampaignManager initialCampaigns={campaigns} canSend={hasPermission(session.roles, "feedback_sms")} providerMode={provider.mode} schedulingEnabled={smsSchedulingEnabled()} initialSmsPolicy={smsPolicy} />
     {session.roles.includes("super_admin") ? <ConsentMigrationPanel /> : null}
     <div className="mt-8"><FeedbackQr /></div>

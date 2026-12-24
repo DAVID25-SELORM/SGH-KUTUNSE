@@ -18,7 +18,7 @@ export function campaignHasTestAttempt(status: { status?: unknown; testSmsAccept
 }
 
 export function isRestorableCampaignStatus(status: unknown) {
-  return ["ready", "test_sending", "test_delivery_unknown", "test_sent", "test_link_opened", "test_verified", "scheduled", "sending"].includes(String(status ?? ""));
+  return ["ready", "test_sending", "test_delivery_unknown", "test_sent", "test_link_opened", "test_verified", "scheduled", "scheduled_send_blocked", "sending"].includes(String(status ?? ""));
 }
 
 export function mergeCampaignVerificationStatus<T extends object>(current: T, status: object) {
