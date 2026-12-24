@@ -282,7 +282,7 @@ export function AdminShell({
     </nav>
   );
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[radial-gradient(60rem_30rem_at_100%_0%,rgba(236,8,140,0.07),transparent),radial-gradient(50rem_30rem_at_0%_100%,rgba(134,40,138,0.09),transparent)] bg-neutral-light bg-fixed">
+    <div className="min-h-screen overflow-x-clip bg-[radial-gradient(60rem_30rem_at_100%_0%,rgba(236,8,140,0.07),transparent),radial-gradient(50rem_30rem_at_0%_100%,rgba(134,40,138,0.09),transparent)] bg-neutral-light bg-fixed">
       <header className="sticky top-0 z-40 flex h-16 min-w-0 items-center border-b border-border-default bg-white/80 px-2 backdrop-blur sm:px-4 min-[900px]:pl-[268px]!">
         <button
           onClick={() => setOpen(true)}

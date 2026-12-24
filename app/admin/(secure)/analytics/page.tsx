@@ -239,7 +239,7 @@ export default async function AnalyticsPage({
             </div>
           </section>
 
-          <div className="grid gap-6 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             <section className="rounded-2xl bg-white p-5 shadow-sm">
               <h2 className="mb-3 text-xl font-semibold">Top pages</h2>
               <Table

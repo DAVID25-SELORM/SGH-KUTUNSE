@@ -34,7 +34,8 @@ describe("admin mobile responsiveness", () => {
 
   it("prevents the shared admin shell from widening the phone viewport", () => {
     const shell = component("AdminShell.tsx");
-    expect(shell).toContain("min-h-screen overflow-x-hidden");
+    // clip, not hidden: hidden turns the wrapper into a scroll box and the sticky header stops sticking.
+    expect(shell).toContain("min-h-screen overflow-x-clip");
     expect(shell).toContain("min-w-0 overflow-x-hidden p-3");
     expect(shell).toContain("hidden min-w-0 min-[390px]:block");
   });
