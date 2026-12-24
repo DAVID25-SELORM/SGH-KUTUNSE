@@ -9,7 +9,7 @@ export function Hero() {
   return (
     <section className="relative flex flex-col overflow-hidden lg:min-h-[calc(100svh-7.5rem)] lg:flex-row lg:items-center bg-purple-dark text-white">
       <HeroSlideshow />
-      <Container className="relative z-10 pb-10 pt-1 lg:pointer-events-none lg:py-12">
+      <Container className="relative z-10 pb-16 pt-1 md:pb-10 lg:pointer-events-none lg:py-12">
         <div className="lg:pointer-events-auto lg:max-w-[27rem] xl:max-w-lg">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-white backdrop-blur-md">
             <Clock className="h-3.5 w-3.5 text-pink-accent" aria-hidden="true" />
@@ -33,12 +33,12 @@ export function Hero() {
               href={`tel:${HOSPITAL.phonesTel[0]}`}
               variant="outline"
               size="lg"
-              className="border-white/35 bg-white/10 text-white backdrop-blur-md hover:bg-white hover:text-purple-dark"
+              className="max-md:hidden border-white/35 bg-white/10 text-white backdrop-blur-md hover:bg-white hover:text-purple-dark"
             >
               <Phone className="h-4 w-4" aria-hidden="true" />
               Call Hospital
             </Button>
-            <Button href={whatsappLink()} target="_blank" rel="noopener noreferrer" size="lg" className="bg-[#25D366] text-white hover:bg-[#1ebe5b] border-transparent">
+            <Button href={whatsappLink()} target="_blank" rel="noopener noreferrer" size="lg" className="max-md:hidden bg-[#25D366] text-white hover:bg-[#1ebe5b] border-transparent">
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               WhatsApp Us
             </Button>
